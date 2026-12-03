@@ -372,13 +372,7 @@ pub async fn complete_verification(
             .field("Issues", truncated_issue_text, false)
             .timestamp(chrono::Utc::now());
 
-        let _ = http
-            .send_message(
-                channel_id.into(),
-                Vec::new(),
-                &CreateMessage::new().embed(embed),
-            )
-            .await;
+        send_log_embed(http, channel_id, embed).await;
     }
 
     Ok(())

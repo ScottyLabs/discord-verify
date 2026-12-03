@@ -19,7 +19,7 @@ pub fn count_guild_members_with_role_cached(
         return (0, 0);
     };
 
-    let total = guild.member_count as usize;
+    let total = usize::try_from(guild.member_count).unwrap_or(usize::MAX);
     let verified = guild
         .members
         .iter()

@@ -17,7 +17,11 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self> {
-        dotenvy::dotenv().ok();
+        if let Err(e) = dotenvy::dotenv()
+            && !e.not_found()
+        {
+            return Err(e.into());
+        }
 
         Ok(Self {
             discord_token: dotenvy::var("DISCORD_TOKEN").context("DISCORD_TOKEN must be set")?,

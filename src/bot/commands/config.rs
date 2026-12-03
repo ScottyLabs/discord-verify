@@ -16,8 +16,9 @@ fn generate_progress_bar(current: usize, total: usize, width: usize) -> String {
         return format!("[{}] 0%", " ".repeat(width));
     }
 
-    let percentage = ((current as f64 / total as f64 * 100.0).min(100.0)).round() as usize;
-    let filled = (current as f64 / total as f64 * width as f64).round() as usize;
+    let current = current.min(total);
+    let percentage = (current * 100 + total / 2) / total;
+    let filled = (current * width + total / 2) / total;
     let empty = width.saturating_sub(filled);
 
     format!(
@@ -143,7 +144,8 @@ pub async fn handle(
     let cache_note = guild_id
         .to_guild_cached(&ctx.cache)
         .filter(|g| {
-            guild_config.verified_role.is_some() && g.members.len() < g.member_count as usize / 2
+            guild_config.verified_role.is_some()
+                && g.members.len() < usize::try_from(g.member_count).unwrap_or(usize::MAX) / 2
         })
         .map(|_| "\n*(member cache still loading, count may be low briefly)*");
 
@@ -165,7 +167,7 @@ pub async fn handle(
             total_members = total_members.max(
                 guild_id
                     .to_guild_cached(&ctx.cache)
-                    .map(|g| g.member_count as usize)
+                    .map(|g| usize::try_from(g.member_count).unwrap_or(usize::MAX))
                     .unwrap_or(0),
             ),
         ),

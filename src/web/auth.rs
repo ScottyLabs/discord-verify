@@ -253,10 +253,17 @@ pub async fn link_callback(
 
     if discord_identity.user_id.as_deref() != Some(&verification.discord_user_id.to_string()) {
         // Wrong account, unlink it
-        let _ = state
+        if let Err(e) = state
             .keycloak
             .delete_federated_identity(&user_id, "discord")
-            .await;
+            .await
+        {
+            tracing::warn!(
+                "Failed to unlink wrong Discord account from {}: {}",
+                user_id,
+                e
+            );
+        }
         return AppError::WrongDiscordAccount.into_response();
     }
 

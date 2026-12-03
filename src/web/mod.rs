@@ -157,7 +157,7 @@ pub async fn serve(state: Arc<AppState>) -> anyhow::Result<()> {
         ));
 
     // Leptos configuration
-    let conf = get_configuration(Some("Cargo.toml")).unwrap();
+    let conf = get_configuration(Some("Cargo.toml"))?;
     let leptos_options = conf.leptos_options;
     let routes = generate_route_list(app::App);
 
