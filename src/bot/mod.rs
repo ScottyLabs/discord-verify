@@ -39,6 +39,19 @@ impl EventHandler for Handler {
                     tracing::info!("Successfully registered slash commands");
                 }
             }
+            serenity::all::FullEvent::GuildCreate {
+                guild: serenity::all::GuildCreateGuild::Available(guild),
+                ..
+            } if guild.large() => {
+                // Discord leaves large guilds' members out of GUILD_CREATE
+                ctx.chunk_guild(
+                    guild.id,
+                    None,
+                    false,
+                    serenity::all::ChunkGuildFilter::None,
+                    None,
+                );
+            }
             serenity::all::FullEvent::GuildMemberAddition { new_member, .. } => {
                 // Auto-assign unverified role if configured
                 let guild_id = new_member.guild_id;
