@@ -90,6 +90,8 @@ impl EventHandler for Handler {
                             "reverify" => {
                                 commands::reverify::handle(ctx, command, &self.state).await
                             }
+                            "ban" => commands::ban::handle(ctx, command, &self.state).await,
+                            "unban" => commands::unban::handle(ctx, command, &self.state).await,
                             _ => {
                                 tracing::warn!("Unknown command: {}", command.data.name);
                                 Ok(())

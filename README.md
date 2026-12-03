@@ -57,4 +57,8 @@ keycloak:{keycloak_id}:discord                -> string (discord_id)
 
 # Temporary Verification State (TTL: 10 minutes)
 verify:{state_token}                          -> json (PendingVerification)
+
+# Andrew ID Bans
+guild:{guild_id}:bans                         -> hash (andrew_id -> reason)
+guild:{guild_id}:bans:{andrew_id}             -> set (discord_id)
 ```

@@ -1,10 +1,12 @@
 use crate::bot::Error;
 use crate::bot::guild_config::GuildConfig;
+use crate::state::AppState;
 use keycloak::types::UserRepresentation;
+use redis::AsyncCommands;
 use serenity::all::{
     Cache, ChannelId, Colour, Context, CreateEmbed, CreateInteractionResponse,
-    CreateInteractionResponseMessage, CreateMessage, GuildId, Http, Member, Permissions, RoleId,
-    UserId,
+    CreateInteractionResponseMessage, CreateMessage, GuildId, Http, Member, Mentionable,
+    Permissions, RoleId, UserId,
 };
 
 /// Count members with a role from the gateway cache (fast; safe for large guilds).
@@ -113,6 +115,47 @@ pub async fn remove_verification_roles(
     Ok(removed_roles)
 }
 
+pub fn bans_key(guild_id: GuildId) -> String {
+    format!("guild:{}:bans", guild_id)
+}
+
+pub fn ban_accounts_key(guild_id: GuildId, andrew_id: &str) -> String {
+    format!("guild:{}:bans:{}", guild_id, andrew_id)
+}
+
+pub fn normalize_andrew_id(input: &str) -> Option<String> {
+    let andrew_id = input.trim().to_ascii_lowercase();
+    if andrew_id.is_empty() || !andrew_id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+
+    Some(andrew_id)
+}
+
+pub async fn linked_discord_accounts(
+    state: &AppState,
+    keycloak_user_id: &str,
+) -> Result<Vec<UserId>, Error> {
+    let mut accounts = Vec::new();
+
+    let linked = state.keycloak.get_discord_link(keycloak_user_id).await?;
+    if let Some(id) = linked.and_then(|id| id.parse::<u64>().ok()) {
+        accounts.push(UserId::new(id));
+    }
+
+    let mut conn = state.redis.clone();
+    let redis_value = conn
+        .get(format!("keycloak:{}:discord", keycloak_user_id))
+        .await?;
+    if let Some(id) = trim_redis_value(redis_value).and_then(|id| id.parse::<u64>().ok())
+        && !accounts.contains(&UserId::new(id))
+    {
+        accounts.push(UserId::new(id));
+    }
+
+    Ok(accounts)
+}
+
 pub async fn send_log_embed(http: &Http, channel_id: ChannelId, embed: CreateEmbed<'_>) {
     if let Err(e) = http
         .send_message(
@@ -126,21 +169,24 @@ pub async fn send_log_embed(http: &Http, channel_id: ChannelId, embed: CreateEmb
     }
 }
 
-pub fn normalize_andrew_id(input: &str) -> Option<String> {
-    let andrew_id = input.trim().to_ascii_lowercase();
-    if andrew_id.is_empty() || !andrew_id.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return None;
-    }
-
-    Some(andrew_id)
-}
-
 pub fn ephemeral(content: String) -> CreateInteractionResponse<'static> {
     CreateInteractionResponse::Message(
         CreateInteractionResponseMessage::new()
             .content(content)
             .ephemeral(true),
     )
+}
+
+pub fn format_users(users: &[UserId]) -> String {
+    if users.is_empty() {
+        return "None".to_string();
+    }
+
+    users
+        .iter()
+        .map(|id| id.mention().to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 pub fn keycloak_user_embed(user: UserRepresentation) -> CreateEmbed<'static> {

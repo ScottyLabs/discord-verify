@@ -8,8 +8,9 @@ use serenity::all::{
 use std::sync::Arc;
 use uuid::Uuid;
 
+use super::ban::ban_verifying_account;
 use super::utils::{
-    load_guild_config, remove_verification_roles, send_log_embed, trim_redis_value,
+    bans_key, load_guild_config, remove_verification_roles, send_log_embed, trim_redis_value,
 };
 
 use std::collections::HashSet;
@@ -158,6 +159,24 @@ pub async fn complete_verification(
     }
 
     let keycloak_user = state.keycloak.get_user(&keycloak_user_id).await?;
+
+    if let Some(andrew_id) = keycloak_user.username.as_deref()
+        && redis
+            .hexists::<_, _, bool>(bans_key(guild_id), andrew_id)
+            .await?
+    {
+        ban_verifying_account(
+            http,
+            state,
+            guild_id,
+            discord_user_id,
+            andrew_id,
+            guild_config.get_log_channel(),
+        )
+        .await;
+
+        return Err(format!("The Andrew ID {} is banned from this server.", andrew_id).into());
+    }
 
     // Track roles that were added and removed for logging
     let mut added_roles = Vec::new();
