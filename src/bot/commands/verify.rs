@@ -3,7 +3,8 @@ use crate::state::{AppState, PendingVerification};
 use redis::AsyncCommands;
 use serenity::all::{
     CommandInteraction, Context, CreateCommand, CreateEmbed, CreateInteractionResponse,
-    CreateInteractionResponseMessage, CreateMessage, GuildId, Mentionable, RoleId, UserId,
+    CreateInteractionResponseMessage, CreateMessage, GuildId, Mentionable, RoleId, Timestamp,
+    UserId,
 };
 use std::sync::Arc;
 use uuid::Uuid;
@@ -77,7 +78,7 @@ pub async fn handle(
         discord_user_id: user.id,
         discord_username: user.name.to_string(),
         guild_id,
-        created_at: chrono::Utc::now().timestamp(),
+        created_at: Timestamp::now().unix_timestamp(),
     };
 
     state
@@ -289,7 +290,7 @@ pub async fn complete_verification(
 
     // Store mapping in Redis
     let mut conn = state.redis.clone();
-    let timestamp = chrono::Utc::now().timestamp();
+    let timestamp = Timestamp::now().unix_timestamp();
 
     redis::cmd("SET")
         .arg(format!("discord:{}:verified_at", discord_user_id))
@@ -319,7 +320,7 @@ pub async fn complete_verification(
             .field("User", format!("{}", discord_user_id.mention()), false)
             .field("Roles Added", format_roles(added_roles), false)
             .field("Roles Removed", format_roles(removed_roles), false)
-            .timestamp(chrono::Utc::now());
+            .timestamp(Timestamp::now());
 
         if let Err(e) = http
             .send_message(
@@ -370,7 +371,7 @@ pub async fn complete_verification(
             .color(0xF9E2AF) // Yellow
             .field("User", format!("{}", discord_user_id.mention()), false)
             .field("Issues", truncated_issue_text, false)
-            .timestamp(chrono::Utc::now());
+            .timestamp(Timestamp::now());
 
         send_log_embed(http, channel_id, embed).await;
     }
@@ -504,7 +505,7 @@ async fn unverify_unlinked_account(
                     "Their Discord account is no longer linked to their Andrew ID",
                     false,
                 )
-                .timestamp(chrono::Utc::now());
+                .timestamp(Timestamp::now());
             send_log_embed(http, channel_id, embed).await;
         }
     }

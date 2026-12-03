@@ -92,8 +92,8 @@ pub async fn handle(
 
     // Check if it's a guild text channel
     if !matches!(
-        full_channel,
-        serenity::all::Channel::Guild(ref gc) if matches!(
+        &full_channel,
+        serenity::all::Channel::GuildViewable(gc) if matches!(
                         gc.base.kind,
             serenity::all::ChannelType::Text | serenity::all::ChannelType::News
         )
@@ -108,7 +108,7 @@ pub async fn handle(
     }
 
     // Check if the bot has permission to send messages in the channel
-    if let serenity::all::Channel::Guild(gc) = &full_channel {
+    if let serenity::all::Channel::GuildViewable(gc) = &full_channel {
         let bot_user_id = ctx.cache.current_user().id;
         let bot_member = guild_id.member(&ctx.http, bot_user_id).await?;
 

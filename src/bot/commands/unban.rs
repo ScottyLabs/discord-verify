@@ -3,7 +3,7 @@ use crate::state::AppState;
 use redis::AsyncCommands;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateCommand, CreateCommandOption,
-    CreateEmbed, Mentionable, Permissions, ResolvedValue, UserId,
+    CreateEmbed, Mentionable, Permissions, ResolvedValue, Timestamp, UserId,
 };
 use std::sync::Arc;
 
@@ -110,7 +110,7 @@ pub async fn handle(
             .field("Andrew ID", andrew_id.clone(), false)
             .field("Accounts Unbanned", format_users(&unbanned), false)
             .field("Unbanned By", command.user.mention().to_string(), false)
-            .timestamp(chrono::Utc::now());
+            .timestamp(Timestamp::now());
 
         send_log_embed(&ctx.http, channel_id, embed).await;
     }

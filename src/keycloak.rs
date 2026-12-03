@@ -124,6 +124,8 @@ impl KeycloakClient {
                 None,
                 None,
                 None,
+                None,
+                None,
                 Some(true),
                 None,
                 None,

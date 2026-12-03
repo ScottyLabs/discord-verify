@@ -145,7 +145,7 @@ pub async fn handle(
         .to_guild_cached(&ctx.cache)
         .filter(|g| {
             guild_config.verified_role.is_some()
-                && g.members.len() < usize::try_from(g.member_count).unwrap_or(usize::MAX) / 2
+                && g.members.len() < usize::try_from(g.member_count.get()).unwrap_or(usize::MAX) / 2
         })
         .map(|_| "\n*(member cache still loading, count may be low briefly)*");
 
@@ -167,7 +167,7 @@ pub async fn handle(
             total_members = total_members.max(
                 guild_id
                     .to_guild_cached(&ctx.cache)
-                    .map(|g| usize::try_from(g.member_count).unwrap_or(usize::MAX))
+                    .map(|g| usize::try_from(g.member_count.get()).unwrap_or(usize::MAX))
                     .unwrap_or(0),
             ),
         ),
@@ -180,9 +180,9 @@ pub async fn handle(
             "Current verification settings for this server:\n{}\n* **Verified Role:** {}\n* **Unverified Role:** {}\n* **Log Channel:** {}",
             mode_description, verified_role_info, unverified_role_info, log_channel_info
         ))),
-        CreateContainerComponent::Separator(CreateSeparator::new(true)),
+        CreateContainerComponent::Separator(CreateSeparator::new().divider(true)),
         CreateContainerComponent::TextDisplay(CreateTextDisplay::new(verified_stats)),
-        CreateContainerComponent::Separator(CreateSeparator::new(true)),
+        CreateContainerComponent::Separator(CreateSeparator::new().divider(true)),
         CreateContainerComponent::TextDisplay(CreateTextDisplay::new(
             "Use `/setuproles` to change mode",
         )),

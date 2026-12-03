@@ -3,7 +3,7 @@ use crate::state::AppState;
 use redis::AsyncCommands;
 use serenity::all::{
     ChannelId, CommandInteraction, CommandOptionType, Context, CreateCommand, CreateCommandOption,
-    CreateEmbed, GuildId, Http, Mentionable, Permissions, ResolvedValue, UserId,
+    CreateEmbed, GuildId, Http, Mentionable, Permissions, ResolvedValue, Timestamp, UserId,
 };
 use std::sync::Arc;
 
@@ -115,7 +115,7 @@ pub async fn handle(
             .field("Accounts Banned", format_users(&banned), false)
             .field("Banned By", command.user.mention().to_string(), false)
             .field("Reason", reason.unwrap_or("None"), false)
-            .timestamp(chrono::Utc::now());
+            .timestamp(Timestamp::now());
         if !failed.is_empty() {
             embed = embed.field("Failed to Ban", format_users(&failed), false);
         }
@@ -198,7 +198,7 @@ pub async fn ban_verifying_account(
             .color(0xF38BA8) // Red
             .field("User", user_id.mention().to_string(), false)
             .field("Andrew ID", andrew_id.to_string(), false)
-            .timestamp(chrono::Utc::now());
+            .timestamp(Timestamp::now());
         send_log_embed(http, channel_id, embed).await;
     }
 }

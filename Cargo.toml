@@ -43,7 +43,6 @@ anyhow = "1.0.100"
 axum = { version = "0.8.6", features = ["macros"] }
 axum-oidc = { git = "https://codeberg.org/pfzetto/axum-oidc", rev = "007135e2c26830f6c89d1659302c228076c7afa7" }
 base64 = "0.22.1"
-chrono = "0.4.42"
 dotenvy = "0.15.7"
 jsonwebtoken = { version = "12.0.0", default-features = false, features = [
   "rust_crypto",
@@ -53,13 +52,10 @@ leptos = { version = "0.8.12", features = ["csr"] }
 leptos_axum = "0.8.6"
 leptos_router = "0.8.9"
 redis = { version = "0.32.7", features = ["connection-manager", "tokio-comp"] }
-reqwest = { version = "0.12.24", default-features = false, features = [
-  "rustls-tls",
-] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 sha2 = "0.10.9"
-serenity = { git = "https://github.com/serenity-rs/serenity", rev = "82756d7fa5782c9efcc86392a783d282e48a6869" }
+serenity = { git = "https://github.com/serenity-rs/serenity", rev = "8498b3a9b8a995455d266c08b27caa76eebc7a57", version = "0.12.5" }
 tokio = { version = "1.48.0", features = ["full"] }
 tokio-stream = "0.1.18"
 tower = "0.5.2"
@@ -69,3 +65,4 @@ tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
 urlencoding = "2.1.3"
 uuid = { version = "1.18.1", features = ["v4", "serde"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
