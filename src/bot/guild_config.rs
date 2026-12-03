@@ -143,7 +143,7 @@ impl GuildConfig {
     /// Get the verified role, or return an error if not configured
     pub fn get_verified_role(&self) -> Result<RoleId, Error> {
         self.verified_role.ok_or_else(|| {
-            "No verified role configured for this server. Please ask an administrator to run `/setverifiedrole` first."
+            "No verified role configured for this server. Please ask an administrator to choose one with `/config` first."
                 .into()
         })
     }

@@ -34,12 +34,12 @@ pub struct ReverifyJob {
 }
 
 #[derive(Clone, Debug)]
-pub struct SetupRolesSession {
+pub struct RoleModeSession {
     pub mode: String,
     pub custom_roles: Vec<String>,
 }
 
-impl SetupRolesSession {
+impl RoleModeSession {
     pub fn new(mode: String) -> Self {
         Self {
             mode,
@@ -327,7 +327,7 @@ pub struct AppState {
     pub redis: ConnectionManager,
     pub verification_tx: mpsc::UnboundedSender<VerificationComplete>,
     pub pending_verifications: Arc<RwLock<HashMap<String, PendingVerification>>>,
-    pub setuproles_sessions: Arc<RwLock<HashMap<(GuildId, UserId), SetupRolesSession>>>,
+    pub role_mode_sessions: Arc<RwLock<HashMap<(GuildId, UserId), RoleModeSession>>>,
     pub reverify_tx: mpsc::UnboundedSender<ReverifyJob>,
     pub reverify_in_progress: Arc<AtomicBool>,
     pub unlink_tx: mpsc::UnboundedSender<String>,
@@ -357,7 +357,7 @@ impl AppState {
             redis,
             verification_tx,
             pending_verifications: Arc::new(RwLock::new(HashMap::new())),
-            setuproles_sessions: Arc::new(RwLock::new(HashMap::new())),
+            role_mode_sessions: Arc::new(RwLock::new(HashMap::new())),
             reverify_tx,
             reverify_in_progress: Arc::new(AtomicBool::new(false)),
             unlink_tx,

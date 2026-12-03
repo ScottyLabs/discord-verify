@@ -74,18 +74,6 @@ impl EventHandler for Handler {
                         let result = match command.data.name.as_str() {
                             "verify" => commands::verify::handle(ctx, command, &self.state).await,
                             "lookup" => commands::lookup::handle(ctx, command, &self.state).await,
-                            "setverifiedrole" => {
-                                commands::setverifiedrole::handle(ctx, command, &self.state).await
-                            }
-                            "setunverifiedrole" => {
-                                commands::setunverifiedrole::handle(ctx, command, &self.state).await
-                            }
-                            "setlogchannel" => {
-                                commands::setlogchannel::handle(ctx, command, &self.state).await
-                            }
-                            "setuproles" => {
-                                commands::setuproles::handle(ctx, command, &self.state).await
-                            }
                             "config" => commands::config::handle(ctx, command, &self.state).await,
                             "reverify" => {
                                 commands::reverify::handle(ctx, command, &self.state).await
@@ -117,8 +105,7 @@ impl EventHandler for Handler {
                     }
                     Interaction::Component(component) => {
                         let result =
-                            commands::setuproles::handle_component(ctx, component, &self.state)
-                                .await;
+                            commands::config::handle_component(ctx, component, &self.state).await;
 
                         if let Err(e) = result {
                             tracing::error!("Error handling component interaction: {}", e);

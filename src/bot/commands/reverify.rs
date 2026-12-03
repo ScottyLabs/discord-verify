@@ -191,9 +191,8 @@ pub async fn handle(
                 REVERIFY_BATCH_SIZE,
                 match log_channel {
                     Some(ch) => format!("Progress updates will be posted to <#{}>.", ch),
-                    None =>
-                        "Configure a log channel with `/setlogchannel` to receive progress updates."
-                            .to_string(),
+                    None => "Choose a log channel with `/config` to receive progress updates."
+                        .to_string(),
                 }
             )),
         )
