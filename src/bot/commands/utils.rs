@@ -1,6 +1,10 @@
 use crate::bot::Error;
 use crate::bot::guild_config::GuildConfig;
-use serenity::all::{Cache, Context, GuildId, Member, Permissions, RoleId, UserId};
+use keycloak::types::UserRepresentation;
+use serenity::all::{
+    Cache, Colour, Context, CreateEmbed, CreateInteractionResponse,
+    CreateInteractionResponseMessage, GuildId, Member, Permissions, RoleId, UserId,
+};
 
 /// Count members with a role from the gateway cache (fast; safe for large guilds).
 pub fn count_guild_members_with_role_cached(
@@ -76,4 +80,40 @@ pub async fn is_admin(
     }
 
     Ok(permissions.administrator())
+}
+
+pub fn normalize_andrew_id(input: &str) -> Option<String> {
+    let andrew_id = input.trim().to_ascii_lowercase();
+    if andrew_id.is_empty() || !andrew_id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+
+    Some(andrew_id)
+}
+
+pub fn ephemeral(content: String) -> CreateInteractionResponse<'static> {
+    CreateInteractionResponse::Message(
+        CreateInteractionResponseMessage::new()
+            .content(content)
+            .ephemeral(true),
+    )
+}
+
+pub fn keycloak_user_embed(user: UserRepresentation) -> CreateEmbed<'static> {
+    let username = user.username.unwrap_or_else(|| "Unknown".to_string());
+    let email = user.email.unwrap_or_else(|| "Not provided".to_string());
+
+    let first_name = user.first_name.unwrap_or_default();
+    let last_name = user.last_name.unwrap_or_default();
+    let full_name = if !first_name.is_empty() || !last_name.is_empty() {
+        format!("{} {}", first_name, last_name).trim().to_string()
+    } else {
+        "Not provided".to_string()
+    };
+
+    CreateEmbed::new()
+        .field("Andrew ID", username, false)
+        .field("Full Name", full_name, false)
+        .field("Email", email, false)
+        .colour(Colour::BLUE)
 }

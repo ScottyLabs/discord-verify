@@ -61,6 +61,34 @@ impl KeycloakClient {
             .await?)
     }
 
+    pub async fn find_user_by_andrewid(
+        &self,
+        andrew_id: &str,
+    ) -> Result<Option<UserRepresentation>> {
+        let users = self
+            .admin
+            .realm_users_get(
+                &self.realm,
+                Some(true),
+                None,
+                None,
+                None,
+                Some(true),
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(1),
+                None,
+                None,
+                Some(andrew_id.to_string()),
+            )
+            .await?;
+
+        Ok(users.into_iter().next())
+    }
+
     /// Helper to check if a specific Discord account is linked to a Keycloak user
     pub async fn get_discord_identity(
         &self,

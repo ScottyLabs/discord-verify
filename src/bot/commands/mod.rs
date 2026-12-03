@@ -1,11 +1,11 @@
 pub mod config;
+pub mod lookup;
 pub mod reverify;
 pub mod setlogchannel;
 pub mod setunverifiedrole;
 pub mod setuproles;
 pub mod setverifiedrole;
 pub mod unverify;
-pub mod userinfo;
 mod utils;
 pub mod verify;
 
@@ -17,7 +17,7 @@ pub async fn register_commands(ctx: &Context) -> Result<(), Error> {
     let commands = [
         verify::register(),
         unverify::register(),
-        userinfo::register(),
+        lookup::register(),
         setverifiedrole::register(),
         setunverifiedrole::register(),
         setlogchannel::register(),

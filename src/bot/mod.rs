@@ -76,9 +76,7 @@ impl EventHandler for Handler {
                             "unverify" => {
                                 commands::unverify::handle(ctx, command, &self.state).await
                             }
-                            "userinfo" => {
-                                commands::userinfo::handle(ctx, command, &self.state).await
-                            }
+                            "lookup" => commands::lookup::handle(ctx, command, &self.state).await,
                             "setverifiedrole" => {
                                 commands::setverifiedrole::handle(ctx, command, &self.state).await
                             }
