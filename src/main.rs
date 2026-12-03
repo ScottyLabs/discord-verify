@@ -17,6 +17,14 @@ use state::AppState;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // axum-oidc's reqwest 0.12 forces ring
+    if rustls::crypto::ring::default_provider()
+        .install_default()
+        .is_err()
+    {
+        anyhow::bail!("a rustls crypto provider was already installed");
+    }
+
     // Load configuration from environment
     let config = Config::from_env()?;
 
