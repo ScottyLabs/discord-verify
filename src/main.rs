@@ -35,8 +35,11 @@ async fn main() -> Result<()> {
     // Create channel for reverify batch jobs
     let (reverify_tx, reverify_rx) = mpsc::unbounded_channel();
 
+    // Create channel for Discord unlinks reported by Keycloak
+    let (unlink_tx, unlink_rx) = mpsc::unbounded_channel();
+
     // Initialize shared state
-    let app_state = Arc::new(AppState::new(config, verification_tx, reverify_tx).await?);
+    let app_state = Arc::new(AppState::new(config, verification_tx, reverify_tx, unlink_tx).await?);
     tracing::info!("App state created successfully");
 
     // Spawn Discord bot in background
@@ -44,7 +47,7 @@ async fn main() -> Result<()> {
     tokio::spawn(async move {
         tracing::info!("Starting Discord bot...");
 
-        if let Err(e) = bot::run(bot_state, verification_rx, reverify_rx).await {
+        if let Err(e) = bot::run(bot_state, verification_rx, reverify_rx, unlink_rx).await {
             tracing::error!("Discord bot error: {}", e);
         }
     });

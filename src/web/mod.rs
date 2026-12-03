@@ -1,5 +1,6 @@
 mod api;
 mod auth;
+mod keycloak_events;
 
 use crate::frontend::app;
 use crate::state::AppState;
@@ -9,7 +10,7 @@ use axum::{
     extract::FromRequestParts,
     http::{Uri, request::Parts},
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
 };
 use axum_oidc::{
     AdditionalClaims, EmptyAdditionalClaims, OidcAuthLayer, OidcClient, OidcLoginLayer,
@@ -169,6 +170,7 @@ pub async fn serve(state: Arc<AppState>) -> anyhow::Result<()> {
         // Public routes
         .route("/api/health", get(api::health))
         .route("/api/verify-status/{state}", get(api::verify_status))
+        .route("/api/keycloak-events", post(keycloak_events::receive))
         .route(
             "/auth/callback",
             get(handle_oidc_redirect::<EmptyAdditionalClaims, SessionWrapper>),

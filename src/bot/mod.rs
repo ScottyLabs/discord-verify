@@ -73,9 +73,6 @@ impl EventHandler for Handler {
                     Interaction::Command(command) => {
                         let result = match command.data.name.as_str() {
                             "verify" => commands::verify::handle(ctx, command, &self.state).await,
-                            "unverify" => {
-                                commands::unverify::handle(ctx, command, &self.state).await
-                            }
                             "lookup" => commands::lookup::handle(ctx, command, &self.state).await,
                             "setverifiedrole" => {
                                 commands::setverifiedrole::handle(ctx, command, &self.state).await
@@ -137,6 +134,7 @@ pub async fn run(
     state: Arc<AppState>,
     mut verification_rx: mpsc::UnboundedReceiver<VerificationComplete>,
     mut reverify_rx: mpsc::UnboundedReceiver<ReverifyJob>,
+    mut unlink_rx: mpsc::UnboundedReceiver<String>,
 ) -> Result<(), Error> {
     let token = state.config.discord_token.clone().parse()?;
     let intents = GatewayIntents::GUILDS | GatewayIntents::GUILD_MEMBERS;
@@ -270,6 +268,29 @@ pub async fn run(
                 reverify_state
                     .reverify_in_progress
                     .store(false, Ordering::SeqCst);
+            }
+        }
+    });
+
+    // Spawn task to unverify accounts whose Discord link Keycloak removed
+    let unlink_http = client.http.clone();
+    let unlink_cache = client.cache.clone();
+    let unlink_state = state.clone();
+    tokio::spawn(async move {
+        while let Some(keycloak_user_id) = unlink_rx.recv().await {
+            if let Err(e) = commands::verify::reconcile_keycloak_user(
+                &unlink_http,
+                &unlink_cache,
+                &unlink_state,
+                &keycloak_user_id,
+            )
+            .await
+            {
+                tracing::error!(
+                    "Failed to process Discord unlink for Keycloak user {}: {}",
+                    keycloak_user_id,
+                    e
+                );
             }
         }
     });

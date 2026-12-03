@@ -330,6 +330,7 @@ pub struct AppState {
     pub setuproles_sessions: Arc<RwLock<HashMap<(GuildId, UserId), SetupRolesSession>>>,
     pub reverify_tx: mpsc::UnboundedSender<ReverifyJob>,
     pub reverify_in_progress: Arc<AtomicBool>,
+    pub unlink_tx: mpsc::UnboundedSender<String>,
 }
 
 impl AppState {
@@ -337,6 +338,7 @@ impl AppState {
         config: Config,
         verification_tx: mpsc::UnboundedSender<VerificationComplete>,
         reverify_tx: mpsc::UnboundedSender<ReverifyJob>,
+        unlink_tx: mpsc::UnboundedSender<String>,
     ) -> anyhow::Result<Self> {
         let keycloak = KeycloakClient::new(
             &config.keycloak_url,
@@ -358,6 +360,7 @@ impl AppState {
             setuproles_sessions: Arc::new(RwLock::new(HashMap::new())),
             reverify_tx,
             reverify_in_progress: Arc::new(AtomicBool::new(false)),
+            unlink_tx,
         })
     }
 }

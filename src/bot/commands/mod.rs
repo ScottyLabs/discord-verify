@@ -5,7 +5,6 @@ pub mod setlogchannel;
 pub mod setunverifiedrole;
 pub mod setuproles;
 pub mod setverifiedrole;
-pub mod unverify;
 mod utils;
 pub mod verify;
 
@@ -16,7 +15,6 @@ use serenity::all::{Command, Context};
 pub async fn register_commands(ctx: &Context) -> Result<(), Error> {
     let commands = [
         verify::register(),
-        unverify::register(),
         lookup::register(),
         setverifiedrole::register(),
         setunverifiedrole::register(),

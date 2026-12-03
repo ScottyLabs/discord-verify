@@ -24,6 +24,10 @@ pitchfork start --local
 cargo run
 ```
 
+## Keycloak Events
+
+When a Discord account is unlinked in Keycloak, [keycloak-events](https://github.com/p2-inc/keycloak-events) posts to `/api/keycloak-events` so the bot can unverify that account in every server.
+
 ## Data Model
 
 ```diff

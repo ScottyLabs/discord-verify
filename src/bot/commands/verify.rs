@@ -8,7 +8,9 @@ use serenity::all::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::utils::{load_guild_config, trim_redis_value};
+use super::utils::{
+    load_guild_config, remove_verification_roles, send_log_embed, trim_redis_value,
+};
 
 use std::collections::HashSet;
 
@@ -130,7 +132,7 @@ fn format_roles(roles: Vec<RoleId>) -> String {
 /// `send_dm` controls whether the user receives a DM on success: pass false for background jobs like reverify to avoid spamming users.
 pub async fn complete_verification(
     http: &serenity::all::Http,
-    _cache: &serenity::all::Cache,
+    cache: &serenity::all::Cache,
     state: &AppState,
     discord_user_id: UserId,
     guild_id: u64,
@@ -144,6 +146,18 @@ pub async fn complete_verification(
     // Load the guild's role configuration
     let mut redis = state.redis.clone();
     let guild_config = load_guild_config(http, &mut redis, guild_id).await?;
+
+    let linked_discord_id = state.keycloak.get_discord_link(&keycloak_user_id).await?;
+    if linked_discord_id != Some(discord_user_id.to_string()) {
+        unverify_unlinked_account(http, cache, state, discord_user_id, &keycloak_user_id).await?;
+
+        return Err(
+            "This Discord account is no longer linked to your Andrew ID, so its verification was removed."
+                .into(),
+        );
+    }
+
+    let keycloak_user = state.keycloak.get_user(&keycloak_user_id).await?;
 
     // Track roles that were added and removed for logging
     let mut added_roles = Vec::new();
@@ -221,9 +235,6 @@ pub async fn complete_verification(
         added_roles.push(verified_role);
     }
 
-    // Fetch Keycloak user to get attributes
-    let keycloak_user = state.keycloak.get_user(&keycloak_user_id).await?;
-
     // Assign additional roles based on mode and user attributes
     if let Some(attrs) = keycloak_user.attributes.as_ref() {
         // Try to assign level-based role
@@ -254,6 +265,8 @@ pub async fn complete_verification(
             }
         }
     }
+
+    release_previous_links(http, cache, state, discord_user_id, &keycloak_user_id).await?;
 
     // Store mapping in Redis
     let mut conn = state.redis.clone();
@@ -347,6 +360,140 @@ pub async fn complete_verification(
                 &CreateMessage::new().embed(embed),
             )
             .await;
+    }
+
+    Ok(())
+}
+
+/// Clear pairings that Keycloak's link for this verification has replaced
+async fn release_previous_links(
+    http: &serenity::all::Http,
+    cache: &serenity::all::Cache,
+    state: &AppState,
+    discord_user_id: UserId,
+    keycloak_user_id: &str,
+) -> Result<(), Error> {
+    let mut conn = state.redis.clone();
+
+    let previous_discord_id = trim_redis_value(
+        conn.get(format!("keycloak:{}:discord", keycloak_user_id))
+            .await?,
+    )
+    .and_then(|id| id.parse::<u64>().ok())
+    .map(UserId::new);
+    if let Some(previous_discord_id) = previous_discord_id
+        && previous_discord_id != discord_user_id
+    {
+        unverify_unlinked_account(http, cache, state, previous_discord_id, keycloak_user_id)
+            .await?;
+    }
+
+    let previous_keycloak_id = trim_redis_value(
+        conn.get(format!("discord:{}:keycloak", discord_user_id))
+            .await?,
+    );
+    if let Some(previous_keycloak_id) = previous_keycloak_id
+        && previous_keycloak_id != keycloak_user_id
+    {
+        let reverse_key = format!("keycloak:{}:discord", previous_keycloak_id);
+        if trim_redis_value(conn.get(&reverse_key).await?) == Some(discord_user_id.to_string()) {
+            let _: () = conn.del(&reverse_key).await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Unverify the Discord account paired with a Keycloak user once Keycloak no longer links it
+pub async fn reconcile_keycloak_user(
+    http: &serenity::all::Http,
+    cache: &serenity::all::Cache,
+    state: &AppState,
+    keycloak_user_id: &str,
+) -> Result<(), Error> {
+    let mut conn = state.redis.clone();
+    let paired_discord_id = trim_redis_value(
+        conn.get(format!("keycloak:{}:discord", keycloak_user_id))
+            .await?,
+    )
+    .and_then(|id| id.parse::<u64>().ok())
+    .map(UserId::new);
+    let Some(paired_discord_id) = paired_discord_id else {
+        return Ok(());
+    };
+
+    let linked_discord_id = state.keycloak.get_discord_link(keycloak_user_id).await?;
+    if linked_discord_id == Some(paired_discord_id.to_string()) {
+        return Ok(());
+    }
+
+    unverify_unlinked_account(http, cache, state, paired_discord_id, keycloak_user_id).await
+}
+
+/// Remove an account's verification in every server after Keycloak stopped linking it to its Andrew ID
+async fn unverify_unlinked_account(
+    http: &serenity::all::Http,
+    cache: &serenity::all::Cache,
+    state: &AppState,
+    discord_user_id: UserId,
+    keycloak_user_id: &str,
+) -> Result<(), Error> {
+    let mut conn = state.redis.clone();
+
+    let mapped_keycloak_id = trim_redis_value(
+        conn.get(format!("discord:{}:keycloak", discord_user_id))
+            .await?,
+    );
+    if mapped_keycloak_id.as_deref() != Some(keycloak_user_id) {
+        return Ok(());
+    }
+
+    let reverse_key = format!("keycloak:{}:discord", keycloak_user_id);
+    if trim_redis_value(conn.get(&reverse_key).await?) == Some(discord_user_id.to_string()) {
+        let _: () = conn.del(&reverse_key).await?;
+    }
+    let _: () = conn
+        .del(&[
+            format!("discord:{}:keycloak", discord_user_id),
+            format!("discord:{}:verified_at", discord_user_id),
+        ])
+        .await?;
+
+    for guild_id in cache.guilds() {
+        let Ok(member) = http.get_member(guild_id, discord_user_id).await else {
+            continue;
+        };
+        let Ok(guild_config) = load_guild_config(http, &mut conn, guild_id).await else {
+            continue;
+        };
+
+        let removed_roles = match remove_verification_roles(http, &guild_config, &member).await {
+            Ok(roles) => roles,
+            Err(e) => {
+                tracing::warn!(
+                    "Failed to remove verification roles from {} in guild {}: {}",
+                    discord_user_id,
+                    guild_id,
+                    e
+                );
+                continue;
+            }
+        };
+
+        if let Some(channel_id) = guild_config.get_log_channel() {
+            let embed = CreateEmbed::new()
+                .title("User Unverified")
+                .color(0xF38BA8) // Red
+                .field("User", discord_user_id.mention().to_string(), false)
+                .field("Roles Removed", format_roles(removed_roles), false)
+                .field(
+                    "Reason",
+                    "Their Discord account is no longer linked to their Andrew ID",
+                    false,
+                )
+                .timestamp(chrono::Utc::now());
+            send_log_embed(http, channel_id, embed).await;
+        }
     }
 
     Ok(())

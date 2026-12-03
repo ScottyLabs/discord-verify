@@ -2,8 +2,9 @@ use crate::bot::Error;
 use crate::bot::guild_config::GuildConfig;
 use keycloak::types::UserRepresentation;
 use serenity::all::{
-    Cache, Colour, Context, CreateEmbed, CreateInteractionResponse,
-    CreateInteractionResponseMessage, GuildId, Member, Permissions, RoleId, UserId,
+    Cache, ChannelId, Colour, Context, CreateEmbed, CreateInteractionResponse,
+    CreateInteractionResponseMessage, CreateMessage, GuildId, Http, Member, Permissions, RoleId,
+    UserId,
 };
 
 /// Count members with a role from the gateway cache (fast; safe for large guilds).
@@ -80,6 +81,49 @@ pub async fn is_admin(
     }
 
     Ok(permissions.administrator())
+}
+
+/// Removes the member's verified, level and class roles
+pub async fn remove_verification_roles(
+    http: &Http,
+    guild_config: &GuildConfig,
+    member: &Member,
+) -> Result<Vec<RoleId>, Error> {
+    let mut removed_roles = Vec::new();
+
+    if let Ok(verified_role) = guild_config.get_verified_role()
+        && member.roles.contains(&verified_role)
+    {
+        member.remove_role(http, verified_role, None).await?;
+        removed_roles.push(verified_role);
+    }
+
+    for role_id in member.roles.iter() {
+        if guild_config.level_roles.values().any(|r| r == role_id)
+            || guild_config.class_roles.values().any(|r| r == role_id)
+        {
+            if let Err(e) = member.remove_role(http, *role_id, None).await {
+                tracing::warn!("Failed to remove role {}: {}", role_id, e);
+            } else {
+                removed_roles.push(*role_id);
+            }
+        }
+    }
+
+    Ok(removed_roles)
+}
+
+pub async fn send_log_embed(http: &Http, channel_id: ChannelId, embed: CreateEmbed<'_>) {
+    if let Err(e) = http
+        .send_message(
+            channel_id.into(),
+            Vec::new(),
+            &CreateMessage::new().embed(embed),
+        )
+        .await
+    {
+        tracing::warn!("Failed to send log to channel {}: {}", channel_id, e);
+    }
 }
 
 pub fn normalize_andrew_id(input: &str) -> Option<String> {
