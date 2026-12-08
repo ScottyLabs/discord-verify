@@ -494,11 +494,30 @@ async fn unverify_unlinked_account(
             }
         };
 
+        let mut added_roles = Vec::new();
+        if let Ok(Some(role_id)) = conn
+            .get::<_, Option<String>>(format!("guild:{}:role:unverified", guild_id))
+            .await
+            && let Ok(role_id) = role_id.parse::<u64>()
+        {
+            let role_id = RoleId::new(role_id);
+            match member.add_role(http, role_id, None).await {
+                Ok(()) => added_roles.push(role_id),
+                Err(e) => tracing::warn!(
+                    "Failed to add unverified role to {} in guild {}: {}",
+                    discord_user_id,
+                    guild_id,
+                    e
+                ),
+            }
+        }
+
         if let Some(channel_id) = guild_config.get_log_channel() {
             let embed = CreateEmbed::new()
                 .title("User Unverified")
                 .color(0xF38BA8) // Red
                 .field("User", discord_user_id.mention().to_string(), false)
+                .field("Roles Added", format_roles(added_roles), false)
                 .field("Roles Removed", format_roles(removed_roles), false)
                 .field(
                     "Reason",
